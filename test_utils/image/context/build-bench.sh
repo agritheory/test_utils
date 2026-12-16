@@ -32,8 +32,7 @@ bench init /opt/bench \
 	--skip-assets \
 	--skip-redis-config-generation \
 	--ignore-exist \
-	--no-backups \
-	--no-rollback
+	--no-backups
 
 cd /opt/bench
 /opt/bench/env/bin/python -m pip install --upgrade 'pip>=25.3'
