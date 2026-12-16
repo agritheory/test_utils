@@ -15,6 +15,7 @@ class Variant:
 	setup_chrome: str
 	suffix: str
 	site_apps: tuple[str, ...]
+	planned: str | None = None
 
 	def immutable_tag(self, frappe_tag: str) -> str:
 		return f"{frappe_tag}-{self.suffix}"
@@ -59,8 +60,14 @@ VARIANTS = (
 		setup_chrome="1",
 		suffix="postgres18",
 		site_apps=("frappe",),
+		# HRMS does not install on Postgres yet. Drop `planned` to publish this image.
+		planned="HRMS does not install on Postgres yet",
 	),
 )
+
+
+def published() -> tuple[Variant, ...]:
+	return tuple(variant for variant in VARIANTS if not variant.planned)
 
 
 def get_variant(name: str) -> Variant:
@@ -73,4 +80,4 @@ def get_variant(name: str) -> Variant:
 
 def matrix() -> dict:
 	"""GitHub Actions strategy.matrix value."""
-	return {"include": [{"variant": variant.name} for variant in VARIANTS]}
+	return {"include": [{"variant": variant.name} for variant in published()]}

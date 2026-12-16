@@ -25,11 +25,12 @@ python -m test_utils.image publish v15-mariadb11 --dry-run
 | --- | --- | --- | --- |
 | `ghcr.io/agritheory/test_utils:v15-mariadb11` | newest stable `v15.x.y` shared by frappe, ERPNext, and HRMS | Ubuntu 24.04, Python 3.13, Node 20 | `mariadb:11.8` |
 | `ghcr.io/agritheory/test_utils:v16-mariadb11` | newest stable `v16.x.y` on those three repos | Ubuntu 26.04, Python 3.14, Node 24 | `mariadb:11.8` |
-| `ghcr.io/agritheory/test_utils:v16postgres18` | same v16 tag | Ubuntu 26.04, Python 3.14, Node 24 | `postgres:18` |
 
-Each publish also pushes an immutable tag such as `v15.129.0-mariadb11`, `v16.4.1-mariadb11`, or `v16.4.1-postgres18`. A later run that finds the immutable tag already in GHCR only moves the floating tag.
+`v16postgres18` is planned and is not published. HRMS does not install on Postgres yet. The variant stays in `test_utils/image/variants.py` with `planned` set. Clear that field to publish `ghcr.io/agritheory/test_utils:v16postgres18` (Ubuntu 26.04, Python 3.14, Node 24, `postgres:18`).
 
-The MariaDB images install frappe, ERPNext, and HRMS into the site snapshot. The Postgres image clones ERPNext and HRMS and installs their Python dependencies. Its site snapshot contains frappe, because released ERPNext does not install on Postgres.
+Each publish also pushes an immutable tag such as `v15.129.0-mariadb11` or `v16.4.1-mariadb11`. A later run that finds the immutable tag already in GHCR only moves the floating tag.
+
+The MariaDB images install frappe, ERPNext, and HRMS into the site snapshot.
 
 The bench is at `/opt/bench` with `FRAPPE_BENCH=/opt/bench`. Full git history stays in each app checkout so `track_overrides` can read `git show <hash>:<path>` locally.
 
@@ -144,7 +145,7 @@ jobs:
           pytest-xml-coverage-path: /opt/bench/apps/approvals/coverage.xml
 ```
 
-A Postgres job uses `ghcr.io/agritheory/test_utils:v16postgres18`, a `postgres:18` service, `DB_HOST: postgres`, and `DB_PORT: "5432"`.
+A Postgres job is planned for when HRMS installs on Postgres. It will use `ghcr.io/agritheory/test_utils:v16postgres18`, a `postgres:18` service, `DB_HOST: postgres`, and `DB_PORT: "5432"`.
 
 ## Package visibility
 

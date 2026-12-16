@@ -35,8 +35,13 @@ def test_variants_json_matches_actions_matrix(capsys):
 	assert [row["variant"] for row in data["include"]] == [
 		"v15-mariadb11",
 		"v16-mariadb11",
-		"v16postgres18",
 	]
+
+
+def test_postgres_variant_is_planned(capsys):
+	assert main(["variants"]) == 0
+	output = capsys.readouterr().out
+	assert "v16postgres18 planned: HRMS does not install on Postgres yet" in output
 
 
 def test_build_args_follow_the_variant():

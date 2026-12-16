@@ -19,14 +19,8 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 uv python install "$PYTHON_VERSION"
 py="$(uv python find "$PYTHON_VERSION")"
-"$py" -m ensurepip
-"$py" -m pip install --upgrade 'pip>=25.3'
-"$py" -m pip install frappe-bench
-scripts="$("$py" -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
-mkdir -p "${HOME}/.local/bin"
-if [ "${scripts}/bench" != "${HOME}/.local/bin/bench" ]; then
-	ln -sfn "${scripts}/bench" "${HOME}/.local/bin/bench"
-fi
+# uv marks this interpreter externally managed, so pip and ensurepip are refused.
+uv tool install frappe-bench --python "$py"
 export PATH="${HOME}/.local/bin:${PATH}"
 
 git clone https://github.com/frappe/frappe.git /src/frappe
