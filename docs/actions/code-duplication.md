@@ -30,9 +30,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '24'
 
       - uses: agritheory/test_utils/actions/code_duplication@main
         with:

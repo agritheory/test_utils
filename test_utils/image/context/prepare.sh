@@ -92,6 +92,13 @@ configure_bench() {
 	fi
 }
 
+start_snapshot_redis() {
+	if redis-cli ping >/dev/null 2>&1; then
+		return
+	fi
+	redis-server --daemonize yes --bind 127.0.0.1 --port 6379 --protected-mode no --save "" --appendonly no
+}
+
 create_site() {
 	cd "$BENCH_ROOT"
 	local -a args=(
@@ -113,6 +120,13 @@ create_site() {
 	fi
 	"${args[@]}"
 	bench use "$SITE"
+	# install-app on v16 enqueues work. The snapshot container has no Redis service.
+	if [ -z "${FRAPPE_REDIS_CACHE:-}" ]; then
+		start_snapshot_redis
+		bench set-config -g redis_cache redis://127.0.0.1:6379
+		bench set-config -g redis_queue redis://127.0.0.1:6379
+		bench set-config -g redis_socketio redis://127.0.0.1:6379
+	fi
 	if [ "$DB_TYPE" = "mariadb" ]; then
 		bench --site "$SITE" install-app erpnext
 		bench --site "$SITE" install-app hrms

@@ -4,7 +4,7 @@ import argparse
 import json
 
 from test_utils.image.docker import build_variant, publish_variant, smoke_variant
-from test_utils.image.resolve import resolve_frappe_tag
+from test_utils.image.resolve import Release, resolve_release
 from test_utils.image.variants import VARIANTS, get_variant, matrix, published
 
 DEFAULT_REPOSITORY = "ghcr.io/agritheory/test_utils"
@@ -22,19 +22,30 @@ def cmd_variants(args: argparse.Namespace) -> int:
 	return 0
 
 
+def release_for(args: argparse.Namespace, major: str) -> Release:
+	release = resolve_release(major)
+	return Release(
+		frappe=args.frappe_tag or release.frappe,
+		erpnext=args.erpnext_tag or release.erpnext,
+		hrms=args.hrms_tag or release.hrms,
+	)
+
+
 def cmd_resolve(args: argparse.Namespace) -> int:
 	variant = get_variant(args.variant)
-	tag = resolve_frappe_tag(variant.major)
-	print(tag)
-	print(variant.immutable_tag(tag))
+	release = resolve_release(variant.major)
+	print(f"frappe {release.frappe}")
+	print(f"erpnext {release.erpnext}")
+	print(f"hrms {release.hrms}")
+	print(variant.immutable_tag(release.frappe))
 	return 0
 
 
 def cmd_build(args: argparse.Namespace) -> int:
 	variant = get_variant(args.variant)
-	tag = args.frappe_tag or resolve_frappe_tag(variant.major)
+	release = release_for(args, variant.major)
 	image = args.image or f"test_utils:{variant.name}-local"
-	build_variant(variant, tag, image=image, cache_ref=args.cache_ref)
+	build_variant(variant, release, image=image, cache_ref=args.cache_ref)
 	return 0
 
 
@@ -47,8 +58,8 @@ def cmd_smoke(args: argparse.Namespace) -> int:
 
 def cmd_publish(args: argparse.Namespace) -> int:
 	variant = get_variant(args.variant)
-	tag = resolve_frappe_tag(variant.major)
-	publish_variant(variant, args.repository, tag, dry_run=args.dry_run)
+	release = resolve_release(variant.major)
+	publish_variant(variant, args.repository, release, dry_run=args.dry_run)
 	return 0
 
 
@@ -75,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
 	build = sub.add_parser("build", help="Build an image and load it locally")
 	build.add_argument("variant", choices=names)
 	build.add_argument("--frappe-tag", help="Frappe release to bake in")
+	build.add_argument("--erpnext-tag", help="ERPNext release to bake in")
+	build.add_argument("--hrms-tag", help="HRMS release to bake in")
 	build.add_argument("--image", help="Local image name to load")
 	build.add_argument("--cache-ref", help="Registry cache reference")
 	build.set_defaults(func=cmd_build)

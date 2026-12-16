@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from test_utils.image.resolve import Release
 from test_utils.image.variants import Variant
 
 CONTEXT_FILES = (
@@ -40,7 +41,7 @@ def registry_has(reference: str) -> bool:
 def buildx_build(
 	context: Path,
 	variant: Variant,
-	frappe_tag: str,
+	release: Release,
 	target: str,
 	tags: list[str],
 	load: bool = False,
@@ -60,7 +61,9 @@ def buildx_build(
 	]
 	for key, value in (
 		("BASE_IMAGE", variant.base_image),
-		("FRAPPE_TAG", frappe_tag),
+		("FRAPPE_TAG", release.frappe),
+		("ERPNEXT_TAG", release.erpnext),
+		("HRMS_TAG", release.hrms),
 		("PYTHON_VERSION", variant.python),
 		("NODE_VERSION", variant.node),
 		("DB", variant.db),
@@ -174,7 +177,7 @@ def take_snapshot(
 
 def build_variant(
 	variant: Variant,
-	frappe_tag: str,
+	release: Release,
 	image: str,
 	cache_ref: str | None = None,
 	push_tags: list[str] | None = None,
@@ -189,7 +192,7 @@ def build_variant(
 			buildx_build(
 				bench_context,
 				variant,
-				frappe_tag,
+				release,
 				target="bench",
 				tags=[bench_tag],
 				load=True,
@@ -205,7 +208,7 @@ def build_variant(
 				buildx_build(
 					final_context,
 					variant,
-					frappe_tag,
+					release,
 					target="final",
 					tags=tags,
 					load=push_tags is None,
@@ -273,10 +276,10 @@ def smoke_variant(variant: Variant, image: str) -> None:
 def publish_variant(
 	variant: Variant,
 	repository: str,
-	frappe_tag: str,
+	release: Release,
 	dry_run: bool = False,
 ) -> None:
-	immutable = f"{repository}:{variant.immutable_tag(frappe_tag)}"
+	immutable = f"{repository}:{variant.immutable_tag(release.frappe)}"
 	floating = f"{repository}:{variant.name}"
 	if registry_has(immutable):
 		execute(
@@ -286,7 +289,7 @@ def publish_variant(
 		return
 	build_variant(
 		variant,
-		frappe_tag,
+		release,
 		image=floating,
 		cache_ref=f"{repository}:buildcache-{variant.name}",
 		push_tags=[floating, immutable],

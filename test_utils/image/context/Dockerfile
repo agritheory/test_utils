@@ -4,6 +4,8 @@ ARG BASE_IMAGE=ubuntu:24.04
 FROM ${BASE_IMAGE} AS bench
 
 ARG FRAPPE_TAG=v15.0.0
+ARG ERPNEXT_TAG=v15.0.0
+ARG HRMS_TAG=v15.0.0
 ARG PYTHON_VERSION=3.13
 ARG NODE_VERSION=20
 ARG DB=mariadb
@@ -62,7 +64,8 @@ RUN useradd --create-home --shell /bin/bash frappe \
 
 COPY build-bench.sh /tmp/build-bench.sh
 RUN chmod 755 /tmp/build-bench.sh \
-	&& runuser -u frappe -- /tmp/build-bench.sh "$FRAPPE_TAG" "$PYTHON_VERSION" "$SETUP_CHROME" \
+	&& runuser -u frappe -- /tmp/build-bench.sh \
+		"$FRAPPE_TAG" "$ERPNEXT_TAG" "$HRMS_TAG" "$PYTHON_VERSION" "$SETUP_CHROME" \
 	&& rm /tmp/build-bench.sh
 
 COPY prepare.sh /opt/bench/ci/prepare.sh
@@ -70,10 +73,14 @@ COPY bench-wrapper.sh /usr/local/bin/bench
 RUN chmod 755 /opt/bench/ci/prepare.sh /usr/local/bin/bench \
 	&& printf '%s\n' "$DB" > /opt/bench/ci/db-type \
 	&& chown -R frappe:frappe /opt/bench \
-	&& printf '%s\n' "$FRAPPE_TAG" > /opt/bench/ci/frappe-tag
+	&& printf '%s\n' "$FRAPPE_TAG" > /opt/bench/ci/frappe-tag \
+	&& printf '%s\n' "$ERPNEXT_TAG" > /opt/bench/ci/erpnext-tag \
+	&& printf '%s\n' "$HRMS_TAG" > /opt/bench/ci/hrms-tag
 
 LABEL org.opencontainers.image.source="https://github.com/agritheory/test_utils" \
 	io.agritheory.frappe.ref="${FRAPPE_TAG}" \
+	io.agritheory.erpnext.ref="${ERPNEXT_TAG}" \
+	io.agritheory.hrms.ref="${HRMS_TAG}" \
 	io.agritheory.db="${DB}"
 
 WORKDIR /opt/bench

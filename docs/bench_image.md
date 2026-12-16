@@ -23,12 +23,12 @@ python -m test_utils.image publish v15-mariadb11 --dry-run
 
 | Pull this | Frappe line | Base image | Database service |
 | --- | --- | --- | --- |
-| `ghcr.io/agritheory/test_utils:v15-mariadb11` | newest stable `v15.x.y` shared by frappe, ERPNext, and HRMS | Ubuntu 24.04, Python 3.13, Node 20 | `mariadb:11.8` |
-| `ghcr.io/agritheory/test_utils:v16-mariadb11` | newest stable `v16.x.y` on those three repos | Ubuntu 26.04, Python 3.14, Node 24 | `mariadb:11.8` |
+| `ghcr.io/agritheory/test_utils:v15-mariadb11` | newest v15 frappe release that ERPNext and HRMS also published within one day | Ubuntu 24.04, Python 3.13, Node 20 | `mariadb:11.8` |
+| `ghcr.io/agritheory/test_utils:v16-mariadb11` | newest v16 frappe release on that same one-day window | Ubuntu 26.04, Python 3.14, Node 24 | `mariadb:11.8` |
 
 `v16postgres18` is planned and is not published. HRMS does not install on Postgres yet. The variant stays in `test_utils/image/variants.py` with `planned` set. Clear that field to publish `ghcr.io/agritheory/test_utils:v16postgres18` (Ubuntu 26.04, Python 3.14, Node 24, `postgres:18`).
 
-Each publish also pushes an immutable tag such as `v15.129.0-mariadb11` or `v16.4.1-mariadb11`. A later run that finds the immutable tag already in GHCR only moves the floating tag.
+The three apps keep their own version numbers. `image resolve v15-mariadb11` prints the frappe, ERPNext, and HRMS tags from that release. The immutable image tag records the frappe tag, for example `v15.131.0-mariadb11`. A later run that finds the immutable tag already in GHCR only moves the floating tag.
 
 The MariaDB images install frappe, ERPNext, and HRMS into the site snapshot.
 
@@ -102,7 +102,7 @@ jobs:
       FRAPPE_REDIS_CACHE: redis://redis:6379
       FRAPPE_REDIS_QUEUE: redis://redis:6379
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Restore site
         run: |

@@ -4,8 +4,10 @@
 set -euo pipefail
 
 FRAPPE_TAG="${1:?frappe tag required}"
-PYTHON_VERSION="${2:?python version required}"
-SETUP_CHROME="${3:?setup chrome flag required}"
+ERPNEXT_TAG="${2:?erpnext tag required}"
+HRMS_TAG="${3:?hrms tag required}"
+PYTHON_VERSION="${4:?python version required}"
+SETUP_CHROME="${5:?setup chrome flag required}"
 
 export PATH="${HOME}/.local/bin:${PATH}"
 export GIT_TERMINAL_PROMPT=0
@@ -43,8 +45,8 @@ sed -i \
 	-e 's/^socketio:/# socketio:/' \
 	Procfile
 
-bench get-app --branch "$FRAPPE_TAG" --resolve-deps --skip-assets https://github.com/frappe/erpnext.git
-bench get-app --branch "$FRAPPE_TAG" --skip-assets https://github.com/frappe/hrms.git
+bench get-app --branch "$ERPNEXT_TAG" --resolve-deps --skip-assets https://github.com/frappe/erpnext.git
+bench get-app --branch "$HRMS_TAG" --skip-assets https://github.com/frappe/hrms.git
 printf '%s\n' frappe erpnext hrms > sites/apps.txt
 bench setup requirements --python
 # v15 google-api-python-client imports pkg_resources, which setuptools 82 removed.
@@ -55,5 +57,5 @@ if [ "$SETUP_CHROME" = "1" ]; then
 fi
 
 CI=Yes bench build --app frappe --app erpnext --app hrms
-echo "Built bench at ${FRAPPE_TAG}"
+echo "Built bench at frappe ${FRAPPE_TAG}, erpnext ${ERPNEXT_TAG}, hrms ${HRMS_TAG}"
 bench version

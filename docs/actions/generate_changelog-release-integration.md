@@ -40,7 +40,7 @@ jobs:
 
       - name: Find changelog comment
         id: find-changelog
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             const prNumber = context.payload.pull_request.number;
@@ -73,7 +73,7 @@ jobs:
             return changelogText;
 
       - name: Create Release
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             const version = '${{ steps.get-version.outputs.version }}';
@@ -131,7 +131,7 @@ jobs:
       # Optional step: extract changelog from recent PR
       - name: Find PR and extract changelog
         id: extract-changelog
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             // Find the PR that was just merged
@@ -182,7 +182,7 @@ jobs:
 
       # Set up Python and python-semantic-release
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: '3.10'
 

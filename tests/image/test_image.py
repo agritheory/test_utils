@@ -1,32 +1,86 @@
 import json
+from datetime import date
 from pathlib import Path
 
 from test_utils.image.cli import main
 from test_utils.image.docker import buildx_build
-from test_utils.image.resolve import highest_common, parse_tag_names
+from test_utils.image.resolve import Release, match_release, parse_release_page
 from test_utils.image.variants import get_variant
 
 
-def test_parse_drops_peel_duplicates_and_prereleases():
-	lines = [
-		"aaa refs/tags/v15.1.0",
-		"bbb refs/tags/v15.1.0^{}",
-		"ccc refs/tags/v15.2.0-rc.1",
-		"ddd refs/tags/v15.2.0",
-		"eee refs/tags/v16.0.0",
+def test_parse_release_page_drops_prereleases_and_other_majors():
+	payload = [
+		{
+			"tag_name": "v15.1.0",
+			"published_at": "2026-01-02T03:04:05Z",
+			"draft": False,
+			"prerelease": False,
+		},
+		{
+			"tag_name": "v15.2.0-rc.1",
+			"published_at": "2026-01-03T03:04:05Z",
+			"draft": False,
+			"prerelease": True,
+		},
+		{
+			"tag_name": "v15.2.0",
+			"published_at": "2026-01-04T03:04:05Z",
+			"draft": True,
+			"prerelease": False,
+		},
+		{
+			"tag_name": "v16.0.0",
+			"published_at": "2026-01-04T03:04:05Z",
+			"draft": False,
+			"prerelease": False,
+		},
+		{
+			"tag_name": "v15.3.0",
+			"published_at": "2026-01-05T03:04:05Z",
+			"draft": False,
+			"prerelease": False,
+		},
 	]
-	assert parse_tag_names(lines, "15") == {"v15.1.0", "v15.2.0"}
+	assert parse_release_page(payload, "15") == [
+		(date(2026, 1, 2), "v15.1.0"),
+		(date(2026, 1, 5), "v15.3.0"),
+	]
 
 
-def test_highest_common_tag_is_numeric():
-	shared = highest_common(
-		[
-			{"v15.9.0", "v15.10.0", "v15.64.0"},
-			{"v15.10.0", "v15.64.0"},
-			{"v15.64.0", "v15.64.1"},
-		]
-	)
-	assert shared == "v15.64.0"
+def test_match_release_follows_the_publish_day():
+	releases = {
+		"frappe": [
+			(date(2026, 12, 15), "v15.131.0"),
+			(date(2026, 9, 8), "v15.64.0"),
+		],
+		"erpnext": [
+			(date(2026, 12, 16), "v15.129.0"),
+			(date(2026, 12, 16), "v15.129.1"),
+			(date(2026, 9, 8), "v15.64.0"),
+		],
+		"hrms": [
+			(date(2026, 12, 16), "v15.64.13"),
+			(date(2026, 9, 8), "v15.64.0"),
+		],
+	}
+	assert match_release(releases) == Release("v15.131.0", "v15.129.1", "v15.64.13")
+
+
+def test_match_release_skips_a_frappe_tag_the_others_have_not_published():
+	releases = {
+		"frappe": [
+			(date(2026, 12, 15), "v16.66.0"),
+			(date(2026, 12, 9), "v16.65.0"),
+		],
+		"erpnext": [
+			(date(2026, 12, 9), "v16.63.0"),
+		],
+		"hrms": [
+			(date(2026, 12, 16), "v16.61.0"),
+			(date(2026, 12, 8), "v16.60.3"),
+		],
+	}
+	assert match_release(releases) == Release("v16.65.0", "v16.63.0", "v16.60.3")
 
 
 def test_variants_json_matches_actions_matrix(capsys):
@@ -55,7 +109,7 @@ def test_build_args_follow_the_variant():
 		command = buildx_build(
 			Path("/ctx"),
 			variant,
-			frappe_tag="v15.64.0",
+			Release("v15.131.0", "v15.129.1", "v15.64.13"),
 			target=target,
 			tags=[f"bench:{name}"],
 			load=target == "bench",
@@ -63,6 +117,9 @@ def test_build_args_follow_the_variant():
 		)
 		text = " ".join(command)
 		assert f"BASE_IMAGE={base}" in text
+		assert "FRAPPE_TAG=v15.131.0" in text
+		assert "ERPNEXT_TAG=v15.129.1" in text
+		assert "HRMS_TAG=v15.64.13" in text
 		assert f"PYTHON_VERSION={python}" in text
 		assert f"NODE_VERSION={node}" in text
 		assert f"DB={db}" in text
@@ -72,7 +129,8 @@ def test_build_args_follow_the_variant():
 
 def test_publish_dry_run_retags_when_the_release_exists(monkeypatch, capsys):
 	monkeypatch.setattr(
-		"test_utils.image.cli.resolve_frappe_tag", lambda major: "v15.64.0"
+		"test_utils.image.cli.resolve_release",
+		lambda major: Release("v15.131.0", "v15.129.1", "v15.64.13"),
 	)
 	monkeypatch.setattr("test_utils.image.docker.registry_has", lambda reference: True)
 
@@ -82,13 +140,14 @@ def test_publish_dry_run_retags_when_the_release_exists(monkeypatch, capsys):
 	assert "imagetools" in output
 	assert "create" in output
 	assert "ghcr.io/agritheory/test_utils:v15-mariadb11" in output
-	assert "ghcr.io/agritheory/test_utils:v15.64.0-mariadb11" in output
+	assert "ghcr.io/agritheory/test_utils:v15.131.0-mariadb11" in output
 	assert "buildx build" not in output
 
 
 def test_publish_dry_run_builds_when_the_release_is_missing(monkeypatch, capsys):
 	monkeypatch.setattr(
-		"test_utils.image.cli.resolve_frappe_tag", lambda major: "v15.64.0"
+		"test_utils.image.cli.resolve_release",
+		lambda major: Release("v15.131.0", "v15.129.1", "v15.64.13"),
 	)
 	monkeypatch.setattr("test_utils.image.docker.registry_has", lambda reference: False)
 
@@ -100,6 +159,8 @@ def test_publish_dry_run_builds_when_the_release_is_missing(monkeypatch, capsys)
 	assert "--target final" in output
 	assert "--push" in output
 	assert "ghcr.io/agritheory/test_utils:v15-mariadb11" in output
-	assert "ghcr.io/agritheory/test_utils:v15.64.0-mariadb11" in output
+	assert "ghcr.io/agritheory/test_utils:v15.131.0-mariadb11" in output
+	assert "ERPNEXT_TAG=v15.129.1" in output
+	assert "HRMS_TAG=v15.64.13" in output
 	assert "buildcache-v15-mariadb11" in output
 	assert "imagetools" not in output
