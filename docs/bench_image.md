@@ -2,6 +2,8 @@
 
 The `image` command builds three bench images and `.github/workflows/publish-bench.yml` pushes them to the `test_utils` package on GHCR. App workflows pull the image, restore `test_site`, and install only the app under test.
 
+While approvals is moving onto the image, a push to `cached_base_image` publishes the same tags. Remove that `push` trigger from the workflow once the approvals version-15 job is green. The daily schedule and `workflow_dispatch` stay.
+
 The database server stays a service container. `/opt/bench/ci/prepare.sh` is an explicit step because Actions replaces the container entrypoint.
 
 ## CLI
