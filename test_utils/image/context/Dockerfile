@@ -17,7 +17,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	PATH="/usr/local/bin:/opt/bench/env/bin:/home/frappe/.local/bin:${PATH}"
 
-RUN apt-get update \
+RUN ok=0; \
+	for attempt in 1 2 3; do \
+		apt-get update && ok=1 && break; \
+		echo "apt-get update failed (attempt ${attempt}), retrying" >&2; \
+		sleep 15; \
+	done; \
+	test "$ok" = 1 \
 	&& apt-get install -y --no-install-recommends \
 		ca-certificates \
 		curl \

@@ -47,6 +47,8 @@ bench get-app --branch "$FRAPPE_TAG" --resolve-deps --skip-assets https://github
 bench get-app --branch "$FRAPPE_TAG" --skip-assets https://github.com/frappe/hrms.git
 printf '%s\n' frappe erpnext hrms > sites/apps.txt
 bench setup requirements --python
+# v15 google-api-python-client imports pkg_resources, which setuptools 82 removed.
+/opt/bench/env/bin/python -m pip install 'setuptools>=70,<82'
 
 if [ "$SETUP_CHROME" = "1" ]; then
 	bench setup-chrome
