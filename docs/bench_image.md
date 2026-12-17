@@ -23,7 +23,7 @@ python -m test_utils.image publish v15-mariadb11 --dry-run
 
 | Pull this | Frappe line | Base image | Database service |
 | --- | --- | --- | --- |
-| `ghcr.io/agritheory/test_utils:v15-mariadb11` | newest v15 frappe release that ERPNext and HRMS also published within one day | Ubuntu 24.04, Python 3.13, Node 20 | `mariadb:11.8` |
+| `ghcr.io/agritheory/test_utils:v15-mariadb11` | newest v15 frappe release that ERPNext and HRMS also published within one day | Ubuntu 24.04, Python 3.11, Node 20 | `mariadb:11.8` |
 | `ghcr.io/agritheory/test_utils:v16-mariadb11` | newest v16 frappe release on that same one-day window | Ubuntu 26.04, Python 3.14, Node 24 | `mariadb:11.8` |
 
 `v16postgres18` is planned and is not published. HRMS does not install on Postgres yet. The variant stays in `test_utils/image/variants.py` with `planned` set. Clear that field to publish `ghcr.io/agritheory/test_utils:v16postgres18` (Ubuntu 26.04, Python 3.14, Node 24, `postgres:18`).

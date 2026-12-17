@@ -100,7 +100,7 @@ def test_postgres_variant_is_planned(capsys):
 
 def test_build_args_follow_the_variant():
 	expected = {
-		"v15-mariadb11": ("ubuntu:24.04", "3.13", "20", "mariadb", "0", "bench"),
+		"v15-mariadb11": ("ubuntu:24.04", "3.11", "20", "mariadb", "0", "bench"),
 		"v16-mariadb11": ("ubuntu:26.04", "3.14", "24", "mariadb", "1", "bench"),
 		"v16postgres18": ("ubuntu:26.04", "3.14", "24", "postgres", "1", "final"),
 	}
