@@ -1,9 +1,12 @@
 """Docker commands for building, snapshotting, and publishing a bench image."""
 
+import hashlib
+import json
 import shlex
 import shutil
 import subprocess
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 
 from test_utils.image.resolve import Release
@@ -21,6 +24,21 @@ PLATFORM = "linux/amd64"
 
 def context_dir() -> Path:
 	return Path(__file__).resolve().parent / "context"
+
+
+def immutable_tag(variant: Variant, release: Release) -> str:
+	"""Invalidate the published snapshot when the recipe or any app tag changes."""
+	inputs = {
+		"platform": PLATFORM,
+		"variant": asdict(variant),
+		"release": asdict(release),
+		"context": {
+			name: hashlib.sha256((context_dir() / name).read_bytes()).hexdigest()
+			for name in CONTEXT_FILES
+		},
+	}
+	revision = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:16]
+	return f"{release.frappe}-{variant.suffix}-{revision}"
 
 
 def execute(argv: list[str], dry_run: bool = False) -> None:
@@ -180,7 +198,6 @@ def build_variant(
 	release: Release,
 	image: str,
 	cache_ref: str | None = None,
-	push_tags: list[str] | None = None,
 	dry_run: bool = False,
 ) -> None:
 	"""Build the bench target, snapshot the site, then build the final image."""
@@ -203,16 +220,14 @@ def build_variant(
 		take_snapshot(variant, bench_tag, snapshot_dir, dry_run=dry_run)
 		final_context = stage_context(snapshot_dir)
 		try:
-			tags = push_tags or [image]
 			execute(
 				buildx_build(
 					final_context,
 					variant,
 					release,
 					target="final",
-					tags=tags,
-					load=push_tags is None,
-					push=push_tags is not None,
+					tags=[image],
+					load=True,
 					cache_ref=cache_ref,
 				),
 				dry_run=dry_run,
@@ -224,7 +239,7 @@ def build_variant(
 		shutil.rmtree(snapshot_dir, ignore_errors=True)
 
 
-def smoke_variant(variant: Variant, image: str) -> None:
+def smoke_variant(variant: Variant, image: str, dry_run: bool = False) -> None:
 	network = f"bench-smoke-{variant.name}"
 	database = f"bench-smoke-db-{variant.name}"
 	redis = f"bench-smoke-redis-{variant.name}"
@@ -252,22 +267,27 @@ def smoke_variant(variant: Variant, image: str) -> None:
 		image,
 		"bash",
 		"-c",
-		"/opt/bench/ci/prepare.sh && bench --site test_site list-apps",
+		"/opt/bench/ci/prepare.sh >&2 && bench --site test_site list-apps",
 	]
 	cleanup = [
 		["docker", "rm", "-f", database],
 		["docker", "rm", "-f", redis],
 		["docker", "network", "rm", network],
 	]
+	if dry_run:
+		for command in setup + [run] + cleanup:
+			execute(command, dry_run=True)
+		return
 	try:
 		for command in setup:
 			execute(command)
-		completed = subprocess.run(run, check=True, capture_output=True, text=True)
+		completed = subprocess.run(run, check=True, stdout=subprocess.PIPE, text=True)
 	finally:
 		for command in cleanup:
 			subprocess.run(command, check=False)
-	output = completed.stdout + completed.stderr
-	missing = [app for app in variant.site_apps if app not in output]
+	output = completed.stdout
+	installed = {line.split()[0] for line in output.splitlines() if line.strip()}
+	missing = [app for app in variant.site_apps if app not in installed]
 	if missing:
 		raise SystemExit(f"test_site is missing apps: {', '.join(missing)}\n{output}")
 	print(output, end="" if output.endswith("\n") else "\n")
@@ -279,19 +299,19 @@ def publish_variant(
 	release: Release,
 	dry_run: bool = False,
 ) -> None:
-	immutable = f"{repository}:{variant.immutable_tag(release.frappe)}"
+	immutable = f"{repository}:{immutable_tag(variant, release)}"
 	floating = f"{repository}:{variant.name}"
-	if registry_has(immutable):
-		execute(
-			["docker", "buildx", "imagetools", "create", "-t", floating, immutable],
+	if not registry_has(immutable):
+		build_variant(
+			variant,
+			release,
+			image=immutable,
+			cache_ref=f"{repository}:buildcache-{variant.name}",
 			dry_run=dry_run,
 		)
-		return
-	build_variant(
-		variant,
-		release,
-		image=floating,
-		cache_ref=f"{repository}:buildcache-{variant.name}",
-		push_tags=[floating, immutable],
+		smoke_variant(variant, immutable, dry_run=dry_run)
+		execute(["docker", "push", immutable], dry_run=dry_run)
+	execute(
+		["docker", "buildx", "imagetools", "create", "-t", floating, immutable],
 		dry_run=dry_run,
 	)

@@ -1,9 +1,13 @@
 import json
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+import pytest
+
+from test_utils.image import docker
 from test_utils.image.cli import main
-from test_utils.image.docker import buildx_build
+from test_utils.image.docker import buildx_build, immutable_tag
 from test_utils.image.resolve import Release, match_release, parse_release_page
 from test_utils.image.variants import get_variant
 
@@ -127,6 +131,36 @@ def test_build_args_follow_the_variant():
 		assert command[command.index("--target") + 1] == target
 
 
+def test_same_frappe_release_rebuilds_for_changed_inputs(tmp_path, monkeypatch):
+	variant = get_variant("v15-mariadb11")
+	release = Release("v15.131.0", "v15.129.1", "v15.64.13")
+	tag = immutable_tag(variant, release)
+	assert tag != immutable_tag(replace(variant, python="3.13"), release)
+	assert tag != immutable_tag(variant, replace(release, hrms="v15.64.14"))
+	for name in docker.CONTEXT_FILES:
+		(tmp_path / name).write_bytes((docker.context_dir() / name).read_bytes())
+	monkeypatch.setattr(docker, "context_dir", lambda: tmp_path)
+	assert tag == immutable_tag(variant, release)
+	(tmp_path / "prepare.sh").write_text("exit 1")
+	assert tag != immutable_tag(variant, release)
+
+
+def test_failed_restore_does_not_publish(monkeypatch):
+	def fail_restore(*args, **kwargs):
+		raise RuntimeError("restore failed")
+
+	monkeypatch.setattr(docker, "registry_has", lambda reference: False)
+	monkeypatch.setattr(docker, "build_variant", lambda *args, **kwargs: None)
+	monkeypatch.setattr(docker, "smoke_variant", fail_restore)
+	monkeypatch.setattr(
+		docker, "execute", lambda *args, **kwargs: pytest.fail("unexpected push")
+	)
+	with pytest.raises(RuntimeError, match="restore failed"):
+		docker.publish_variant(
+			get_variant("v15-mariadb11"), "test", Release("v15.131.0", "v15.129.1", "v15.64.13")
+		)
+
+
 def test_publish_dry_run_retags_when_the_release_exists(monkeypatch, capsys):
 	monkeypatch.setattr(
 		"test_utils.image.cli.resolve_release",
@@ -157,10 +191,11 @@ def test_publish_dry_run_builds_when_the_release_is_missing(monkeypatch, capsys)
 	assert "buildx build" in output
 	assert "--target bench" in output
 	assert "--target final" in output
-	assert "--push" in output
+	assert (
+		output.index("list-apps") < output.index("docker push") < output.index("imagetools")
+	)
 	assert "ghcr.io/agritheory/test_utils:v15-mariadb11" in output
 	assert "ghcr.io/agritheory/test_utils:v15.131.0-mariadb11" in output
 	assert "ERPNEXT_TAG=v15.129.1" in output
 	assert "HRMS_TAG=v15.64.13" in output
 	assert "buildcache-v15-mariadb11" in output
-	assert "imagetools" not in output

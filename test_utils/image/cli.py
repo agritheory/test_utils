@@ -3,7 +3,12 @@
 import argparse
 import json
 
-from test_utils.image.docker import build_variant, publish_variant, smoke_variant
+from test_utils.image.docker import (
+	build_variant,
+	immutable_tag,
+	publish_variant,
+	smoke_variant,
+)
 from test_utils.image.resolve import Release, resolve_release
 from test_utils.image.variants import VARIANTS, get_variant, matrix, published
 
@@ -37,7 +42,7 @@ def cmd_resolve(args: argparse.Namespace) -> int:
 	print(f"frappe {release.frappe}")
 	print(f"erpnext {release.erpnext}")
 	print(f"hrms {release.hrms}")
-	print(variant.immutable_tag(release.frappe))
+	print(immutable_tag(variant, release))
 	return 0
 
 

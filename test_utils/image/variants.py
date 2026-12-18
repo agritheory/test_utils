@@ -17,9 +17,6 @@ class Variant:
 	site_apps: tuple[str, ...]
 	planned: str | None = None
 
-	def immutable_tag(self, frappe_tag: str) -> str:
-		return f"{frappe_tag}-{self.suffix}"
-
 	def db_port(self) -> str:
 		return "5432" if self.db == "postgres" else "3306"
 

@@ -1,6 +1,6 @@
 # Bench images
 
-The `image` command builds three bench images and `.github/workflows/publish-bench.yml` pushes them to the `test_utils` package on GHCR. App workflows pull the image, restore `test_site`, and install only the app under test.
+The `image` command builds two bench images and `.github/workflows/publish-bench.yml` pushes them to the `test_utils` package on GHCR. App workflows pull the image, restore `test_site`, and install only the app under test.
 
 While approvals is moving onto the image, a push to `cached_base_image` publishes the same tags. Remove that `push` trigger from the workflow once the approvals version-15 job is green. The daily schedule and `workflow_dispatch` stay.
 
@@ -28,7 +28,7 @@ python -m test_utils.image publish v15-mariadb11 --dry-run
 
 `v16postgres18` is planned and is not published. HRMS does not install on Postgres yet. The variant stays in `test_utils/image/variants.py` with `planned` set. Clear that field to publish `ghcr.io/agritheory/test_utils:v16postgres18` (Ubuntu 26.04, Python 3.14, Node 24, `postgres:18`).
 
-The three apps keep their own version numbers. `image resolve v15-mariadb11` prints the frappe, ERPNext, and HRMS tags from that release. The immutable image tag records the frappe tag, for example `v15.131.0-mariadb11`. A later run that finds the immutable tag already in GHCR only moves the floating tag.
+`python -m test_utils.image resolve v15-mariadb11` prints the Frappe, ERPNext, and HRMS tags and the immutable tag (`v15.131.0-mariadb11-<revision>`). The revision hashes all three release tags, the variant settings, target platform, and Docker context files. New images must pass the restore smoke test before publication. A later run that finds the same immutable tag in GHCR only moves the floating tag.
 
 The MariaDB images install frappe, ERPNext, and HRMS into the site snapshot.
 
