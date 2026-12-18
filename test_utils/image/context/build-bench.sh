@@ -56,6 +56,19 @@ if [ "$SETUP_CHROME" = "1" ]; then
 	bench setup-chrome
 fi
 
-CI=Yes bench build --app frappe --app erpnext --app hrms
+# --app only takes one value; build every app listed in sites/apps.txt.
+CI=Yes bench build
+env/bin/python - <<'PY'
+import json
+from pathlib import Path
+
+sites = Path("sites")
+assets = json.loads((sites / "assets/assets.json").read_text())
+for bundle in ("desk.bundle.js", "erpnext.bundle.js", "hrms.bundle.js"):
+    path = assets.get(bundle)
+    if not path or not (sites / path.lstrip("/")).is_file():
+        raise SystemExit(f"Missing bench asset: {bundle} -> {path}")
+    print(f"Verified bench asset: {bundle} -> {path}")
+PY
 echo "Built bench at frappe ${FRAPPE_TAG}, erpnext ${ERPNEXT_TAG}, hrms ${HRMS_TAG}"
 bench version
