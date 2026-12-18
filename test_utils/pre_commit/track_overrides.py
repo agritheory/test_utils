@@ -12,6 +12,7 @@ from test_utils.utils.track_overrides import (
 	compare_method_diff,
 	download_file_from_commit,
 	extract_method,
+	local_override_sources,
 )
 
 
@@ -89,18 +90,22 @@ def check_tracked_methods(repo_directory, base_branch, apps_filter=None):
 				app_name = os.path.basename(repo_directory) if repo_directory else ""
 
 			try:
-				latest_commit_hash = get_last_commit_hash_for_file_in_branch(
-					repo_url, original_file_path, base_branch
-				)
-				if not latest_commit_hash or latest_commit_hash == commit_hash:
-					continue
+				local_sources = local_override_sources(repo_url, commit_hash, original_file_path)
+				if local_sources is None:
+					latest_commit_hash = get_last_commit_hash_for_file_in_branch(
+						repo_url, original_file_path, base_branch
+					)
+					if not latest_commit_hash or latest_commit_hash == commit_hash:
+						continue
 
-				old_file_content = download_file_from_commit(
-					repo_url, commit_hash, original_file_path
-				)
-				new_file_content = download_file_from_commit(
-					repo_url, latest_commit_hash, original_file_path
-				)
+					old_file_content = download_file_from_commit(
+						repo_url, commit_hash, original_file_path
+					)
+					new_file_content = download_file_from_commit(
+						repo_url, latest_commit_hash, original_file_path
+					)
+				else:
+					old_file_content, new_file_content = local_sources
 			except UpstreamFetchError as e:
 				if apps_filter is None or app_name in apps_filter:
 					unverified.append(str(e))

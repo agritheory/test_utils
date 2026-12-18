@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!prepare.sh
+!build-bench.sh
+!bench-wrapper.sh
+!snapshot
+!snapshot/**

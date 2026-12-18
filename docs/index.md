@@ -101,6 +101,7 @@ Test Utils ships reference fixture data for bootstrapping Frappe/ERPNext test en
 - [Code Duplication](actions/code-duplication.md) reports copy-paste in Python, JavaScript, and TypeScript on pull requests, and fails when clone or percentage thresholds are exceeded.
 - [Changelog Generator](actions/generate_changelog.md) writes a draft changelog comment from the pull request. [Release integration](actions/generate_changelog-release-integration.md) covers using that comment as the release notes.
 - [Translate Docs](actions/translate_docs.md) translates changed English documentation and opens a pull request for each target language.
-- [Track Overrides](actions/track_overrides.md) compares annotated method overrides with upstream and comments when that upstream method has moved.
+- [Track Overrides](actions/track_overrides.md) compares annotated method overrides with upstream and comments when that upstream method has moved. A local Frappe checkout is used when one is present.
+- [Bench images](bench_image.md) publishes versioned Frappe, ERPNext, and HRMS benches to `ghcr.io/agritheory/test_utils` for app test suites.
 - [Print Format Diff](actions/diff_print_format.md) comments the diff of print format JSON on the pull request.
 - [Publish Docs](actions/publish_docs.md) is for AgriTheory apps only. When a push to the default branch changes markdown, it rebuilds the AgriTheory website so documentation is refetched and search is reindexed.

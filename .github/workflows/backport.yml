@@ -19,6 +19,6 @@ jobs:
         )
       )
     steps:
-      - uses: tibdex/backport@v2
+      - uses: korthout/backport-action@v5
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
