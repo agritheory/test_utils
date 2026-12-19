@@ -2,7 +2,7 @@
 
 The `image` command builds two bench images and `.github/workflows/publish-bench.yml` pushes them to the `test_utils` package on GHCR. App workflows pull the image, restore `test_site`, and install only the app under test.
 
-While approvals is moving onto the image, a push to `cached_base_image` publishes the same tags. Remove that `push` trigger from the workflow once the approvals version-15 job is green. The daily schedule and `workflow_dispatch` stay.
+Publish images runs daily at 06:00 UTC. If an upstream release lands later in the day, use **Run workflow** (`workflow_dispatch`) to publish before the next scheduled run.
 
 The database server stays a service container. `/opt/bench/ci/prepare.sh` is an explicit step because Actions replaces the container entrypoint.
 
@@ -53,17 +53,18 @@ Set:
 
 ## Example: agritheory/approvals
 
-This replaces the bench install in [approvals pytest.yml](https://github.com/agritheory/approvals/blob/version-15/.github/workflows/pytest.yml). That workflow clones Frappe, ERPNext, and HRMS on every run. The image already has those apps. `version-14` stays on the current install scripts, because there is no v14 image.
+The [approvals v15 workflow](https://github.com/agritheory/approvals/pull/113) restores the bench and uses the app's `.github/helper` scripts to install approvals and run Playwright. It selects Node 22 for Flyin and runs `bench build --app approvals` after installing JavaScript dependencies. The image already contains the Frappe, ERPNext, and HRMS bundles.
 
-`version-15` pulls `v15-mariadb11`. `version-16` pulls `v16-mariadb11`. `ensure_bench_web.sh` has to honor `BENCH_ROOT=/opt/bench`.
+Approvals sets `--innodb-snapshot-isolation=OFF` on its MariaDB 11.8 service to retain MariaDB 10.6 behavior for repeated role reassignment. This is specific to approvals; the bench image does not change database isolation.
 
 ```yaml
 name: Pytest CI
 
 on:
   push:
-    branches: [version-15, version-16]
+    branches: [version-15]
   pull_request:
+    branches: [version-15]
 
 permissions:
   contents: read
@@ -72,28 +73,18 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - frappe-branch: version-15
-            image: ghcr.io/agritheory/test_utils:v15-mariadb11
-          - frappe-branch: version-16
-            image: ghcr.io/agritheory/test_utils:v16-mariadb11
-    if: github.base_ref == matrix.frappe-branch || (github.event_name == 'push' && github.ref_name == matrix.frappe-branch)
     container:
-      image: ${{ matrix.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      image: ghcr.io/agritheory/test_utils:v15-mariadb11
     services:
       mariadb:
         image: mariadb:11.8
         env:
           MARIADB_ROOT_PASSWORD: root
-        command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+        command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-snapshot-isolation=OFF
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
       redis:
         image: redis:7
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=2s --health-retries=10
     env:
       BENCH_ROOT: /opt/bench
       DB_HOST: mariadb
@@ -109,40 +100,15 @@ jobs:
           /opt/bench/ci/prepare.sh
           echo "127.0.0.1 test_site" >> /etc/hosts
 
-      - name: Install approvals
-        working-directory: /opt/bench
-        run: |
-          bench get-app approvals "$GITHUB_WORKSPACE" --skip-assets
-          bench --site test_site install-app approvals
-          bench set-config -g server_script_enabled 1
-          bench --site test_site set-config allow_tests 1 --parse
-          bench --site test_site set-config developer_mode 1 --parse
-          bench --site test_site set-config throttle_user_limit 100 --parse
-          bench --site test_site set-config host_name http://test_site:8000
-          runuser -u frappe -- bash -c "cd apps/approvals && yarn --prefer-offline && yarn build"
-          bench build --app approvals
-          bench setup requirements --dev
-          bench --site test_site execute approvals.tests.setup.before_test
-
-      - name: Run tests
-        working-directory: /opt/bench
-        run: |
-          bash "$GITHUB_WORKSPACE/.github/helper/ensure_bench_web.sh"
-          python -m playwright install-deps chromium
-          runuser -u frappe -- python -m playwright install chromium
-          set -o pipefail
-          runuser -u frappe -- pytest apps/approvals/approvals/tests \
-            --browser chromium \
-            --cov=approvals \
-            --cov-report=xml:apps/approvals/coverage.xml \
-            --cov-report=term-missing \
-            --disable-warnings -s | tee apps/approvals/pytest-coverage.txt
-
-      - name: Pytest coverage comment
-        uses: MishaKav/pytest-coverage-comment@main
+      - uses: actions/setup-node@v7
         with:
-          pytest-coverage-path: /opt/bench/apps/approvals/pytest-coverage.txt
-          pytest-xml-coverage-path: /opt/bench/apps/approvals/coverage.xml
+          node-version: 22
+          check-latest: true
+      - run: corepack enable && corepack prepare yarn@1.22.22 --activate
+      - name: Install approvals
+        run: bash "$GITHUB_WORKSPACE/.github/helper/install_from_image.sh"
+      - name: Run tests
+        run: bash "$GITHUB_WORKSPACE/.github/helper/run_tests.sh"
 ```
 
 A Postgres job is planned for when HRMS installs on Postgres. It will use `ghcr.io/agritheory/test_utils:v16postgres18`, a `postgres:18` service, `DB_HOST: postgres`, and `DB_PORT: "5432"`.

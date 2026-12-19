@@ -4,12 +4,6 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
-  # Temporary, while approvals version-15 is being moved onto the image.
-  # Delete this push trigger once that workflow is green. A push to this
-  # branch publishes the same floating tags the approvals job pulls.
-  push:
-    branches:
-      - cached_base_image
 
 permissions:
   contents: read
