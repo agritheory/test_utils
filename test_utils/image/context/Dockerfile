@@ -3,14 +3,6 @@
 ARG BASE_IMAGE=ubuntu:24.04
 FROM ${BASE_IMAGE} AS bench
 
-ARG FRAPPE_TAG=v15.0.0
-ARG ERPNEXT_TAG=v15.0.0
-ARG HRMS_TAG=v15.0.0
-ARG PYTHON_VERSION=3.11
-ARG NODE_VERSION=20
-ARG DB=mariadb
-ARG SETUP_CHROME=0
-
 ENV DEBIAN_FRONTEND=noninteractive \
 	CI=Yes \
 	FRAPPE_BENCH=/opt/bench \
@@ -19,6 +11,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	PATH="/usr/local/bin:/opt/bench/env/bin:/home/frappe/.local/bin:${PATH}"
 
+ARG DB=mariadb
 RUN ok=0; \
 	for attempt in 1 2 3; do \
 		apt-get update && ok=1 && break; \
@@ -41,6 +34,7 @@ RUN ok=0; \
 	fi \
 	&& rm -rf /var/lib/apt/lists/*
 
+ARG NODE_VERSION=20
 RUN node_arch="$(dpkg --print-architecture)" \
 	&& case "$node_arch" in \
 		amd64) node_arch=x64 ;; \
@@ -63,6 +57,11 @@ RUN useradd --create-home --shell /bin/bash frappe \
 	&& git config --system --add safe.directory '*'
 
 COPY build-bench.sh /tmp/build-bench.sh
+ARG FRAPPE_TAG=v15.0.0
+ARG ERPNEXT_TAG=v15.0.0
+ARG HRMS_TAG=v15.0.0
+ARG PYTHON_VERSION=3.11
+ARG SETUP_CHROME=0
 RUN chmod 755 /tmp/build-bench.sh \
 	&& runuser -u frappe -- /tmp/build-bench.sh \
 		"$FRAPPE_TAG" "$ERPNEXT_TAG" "$HRMS_TAG" "$PYTHON_VERSION" "$SETUP_CHROME" \
@@ -89,6 +88,8 @@ FROM bench AS final
 
 COPY snapshot/test_site.sql /opt/bench/ci/test_site.sql
 COPY snapshot/test_site /opt/bench/sites/test_site
-RUN chown -R frappe:frappe /opt/bench/sites/test_site /opt/bench/ci/test_site.sql
+ARG IMAGE_TAG=local
+RUN printf '%s\n' "$IMAGE_TAG" > /opt/bench/ci/image-tag \
+	&& chown -R frappe:frappe /opt/bench/sites/test_site /opt/bench/ci/test_site.sql
 
 WORKDIR /opt/bench

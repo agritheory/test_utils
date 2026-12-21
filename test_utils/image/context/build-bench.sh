@@ -45,8 +45,16 @@ sed -i \
 	-e 's/^socketio:/# socketio:/' \
 	Procfile
 
+bench set-config -g shallow_clone 0 --parse
 bench get-app --branch "$ERPNEXT_TAG" --resolve-deps --skip-assets https://github.com/frappe/erpnext.git
 bench get-app --branch "$HRMS_TAG" --skip-assets https://github.com/frappe/hrms.git
+bench set-config -g shallow_clone 1 --parse
+for app in frappe erpnext hrms; do
+	if [ "$(git -C "apps/$app" rev-parse --is-shallow-repository)" != false ]; then
+		echo "Missing full Git history for $app" >&2
+		exit 1
+	fi
+done
 printf '%s\n' frappe erpnext hrms > sites/apps.txt
 bench setup requirements --python
 # v15 google-api-python-client imports pkg_resources, which setuptools 82 removed.

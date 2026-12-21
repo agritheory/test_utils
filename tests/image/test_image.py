@@ -1,4 +1,5 @@
 import json
+import subprocess
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -145,6 +146,38 @@ def test_same_frappe_release_rebuilds_for_changed_inputs(tmp_path, monkeypatch):
 	assert tag != immutable_tag(variant, release)
 
 
+@pytest.mark.parametrize(
+	"error",
+	[
+		"ERROR: ghcr.io/example/bench:v15: not found",
+		"ERROR: manifest unknown: requested manifest does not exist",
+	],
+)
+def test_missing_manifest_is_a_cache_miss(monkeypatch, error):
+	monkeypatch.setattr(
+		subprocess,
+		"run",
+		lambda cmd, **kwargs: subprocess.CompletedProcess(cmd, 1, stderr=error),
+	)
+	assert not docker.registry_has("ghcr.io/example/bench:v15")
+
+
+@pytest.mark.parametrize(
+	"error",
+	["401 Unauthorized", "403 Forbidden", "429 Too Many Requests", "connection timed out"],
+)
+def test_registry_failure_stops_before_build(monkeypatch, error):
+	def inspect(cmd, **kwargs):
+		assert cmd[1:4] == ["buildx", "imagetools", "inspect"]
+		return subprocess.CompletedProcess(cmd, 1, stderr=error)
+
+	monkeypatch.setattr(subprocess, "run", inspect)
+	with pytest.raises(SystemExit, match=error):
+		docker.publish_variant(
+			get_variant("v15-mariadb11"), "test", Release("v15.131.0", "v15.129.1", "v15.64.13")
+		)
+
+
 def test_failed_restore_does_not_publish(monkeypatch):
 	def fail_restore(*args, **kwargs):
 		raise RuntimeError("restore failed")
@@ -199,3 +232,8 @@ def test_publish_dry_run_builds_when_the_release_is_missing(monkeypatch, capsys)
 	assert "ERPNEXT_TAG=v15.129.1" in output
 	assert "HRMS_TAG=v15.64.13" in output
 	assert "buildcache-v15-mariadb11" in output
+	tag = immutable_tag(
+		get_variant("v15-mariadb11"), Release("v15.131.0", "v15.129.1", "v15.64.13")
+	)
+	assert f"IMAGE_TAG={tag}" in output
+	assert f"docker push ghcr.io/agritheory/test_utils:{tag}" in output

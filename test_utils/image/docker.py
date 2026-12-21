@@ -52,8 +52,16 @@ def registry_has(reference: str) -> bool:
 	result = subprocess.run(
 		["docker", "buildx", "imagetools", "inspect", reference],
 		capture_output=True,
+		text=True,
 	)
-	return result.returncode == 0
+	if result.returncode == 0:
+		return True
+	# Only a missing manifest is a cache miss. Auth and network errors must
+	# stop publication before we rebuild an existing immutable tag.
+	error = result.stderr.strip()
+	if error.endswith(f"{reference}: not found") or "manifest unknown" in error.lower():
+		return False
+	raise SystemExit(f"Could not inspect {reference} (exit {result.returncode}): {error}")
 
 
 def buildx_build(
@@ -88,6 +96,8 @@ def buildx_build(
 		("SETUP_CHROME", variant.setup_chrome),
 	):
 		command.extend(["--build-arg", f"{key}={value}"])
+	if target == "final":
+		command.extend(["--build-arg", f"IMAGE_TAG={immutable_tag(variant, release)}"])
 	for tag in tags:
 		command.extend(["--tag", tag])
 	if load:

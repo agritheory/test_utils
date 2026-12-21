@@ -204,6 +204,15 @@ restore_postgres() {
 		-c "GRANT ALL ON SCHEMA public TO ${SITE}"
 }
 
+if [ "${DUMP_ONLY:-}" != "1" ]; then
+	printf 'Bench image: %s\n' "$(<"$BENCH_ROOT/ci/image-tag")"
+	printf 'Frappe: %s\n' "$(<"$BENCH_ROOT/ci/frappe-tag")"
+	printf 'ERPNext: %s\n' "$(<"$BENCH_ROOT/ci/erpnext-tag")"
+	printf 'HRMS: %s\n' "$(<"$BENCH_ROOT/ci/hrms-tag")"
+	"$BENCH_ROOT/env/bin/python" --version
+	printf 'Node: %s\n' "$(node --version)"
+fi
+
 wait_for_port "$DB_HOST" "$DB_PORT"
 
 if [ "${DUMP_ONLY:-}" = "1" ]; then
