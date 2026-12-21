@@ -1,6 +1,9 @@
 name: Publish images
 
 on:
+  push:
+    branches:
+      - cached_base_image
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
