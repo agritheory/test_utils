@@ -9,6 +9,9 @@ jobs:
   backport:
     name: Backport
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     if: >
       github.event.pull_request.merged
       && (
@@ -19,6 +22,7 @@ jobs:
         )
       )
     steps:
-      - uses: tibdex/backport@v2
+      - uses: actions/checkout@v7
+      - uses: korthout/backport-action@v5
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

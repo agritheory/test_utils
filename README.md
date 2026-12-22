@@ -129,4 +129,17 @@ static_analysis /path/to/my_app
 static_analysis /path/to/my_app --no-orphans --json
 ```
 
+### Bench images
+
+From a checkout of this repo. `build` and `smoke` need Docker. `publish --dry-run` only prints the commands.
+
+```bash
+python -m test_utils.image variants
+python -m test_utils.image build v15-mariadb11
+python -m test_utils.image smoke v15-mariadb11
+python -m test_utils.image publish v15-mariadb11 --dry-run
+```
+
+See [docs/bench_image.md](docs/bench_image.md).
+
 Full CLI reference in [docs/static_analysis.md](docs/static_analysis.md).

@@ -144,7 +144,7 @@ steps:
   - uses: actions/checkout@v7
 
   - name: Configure AWS credentials
-    uses: aws-actions/configure-aws-credentials@v4
+    uses: aws-actions/configure-aws-credentials@v6
     with:
       role-to-assume: arn:aws:iam::123456789012:role/my-bedrock-role
       aws-region: us-east-1

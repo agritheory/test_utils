@@ -1,9 +1,10 @@
 # Track Overrides
 
-`track-overrides` is a GitHub Action designed to track method overrides in Python projects.
-It automatically detects the base branch from the pull request that triggers the action and compares the code changes in the pull request against the corresponding branch in the repository specified in the method annotations.
+`track-overrides` compares annotated method overrides with the upstream method they were written against.
 
-This comparison is performed using the commit hash associated with each method. If the overridden method and the upstream method have different commit hashes, the action will indicate that the overridden method has changed. This seamless comparison capability enables efficient tracking of method overrides across different branches and repositories.
+When a local checkout of that upstream app is on disk, the current method is the working tree file and the annotated method is `git show <HASH>:<PATH>` in that checkout. A bench image sets `FRAPPE_BENCH=/opt/bench`, and the check also looks at `/opt/bench/apps/<repo>` and at `apps/<repo>` walking up from the working directory. Identical method text produces no report, including when `HEAD` is a newer commit than the annotated hash.
+
+The historical blob is read from GitHub only when the local clone does not contain that commit. When no local checkout has the file, the check uses the GitHub branch tip for `--base-branch` (or the pull request base ref in the action).
 
 
 ## Method Annotation

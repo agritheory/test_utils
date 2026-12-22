@@ -2,7 +2,9 @@
 
 import difflib
 import os
+import pathlib
 import re
+import subprocess
 
 import requests
 
@@ -50,6 +52,71 @@ def extract_method(source_code, method_name):
 	)
 	match = method_pattern.search(source_code)
 	return match.group(0) if match else None
+
+
+def repo_name_from_url(repo_url):
+	return repo_url.strip("/").split("/")[-1]
+
+
+def find_local_repo(repo_url):
+	"""Return a local git checkout for this upstream repo, when one is on disk."""
+	repo_name = repo_name_from_url(repo_url)
+	candidates = []
+	if bench := os.environ.get("FRAPPE_BENCH"):
+		candidates.append(pathlib.Path(bench) / "apps" / repo_name)
+	candidates.append(pathlib.Path("/opt/bench/apps") / repo_name)
+	cwd = pathlib.Path.cwd()
+	for parent in [cwd, *cwd.parents]:
+		candidates.append(parent / "apps" / repo_name)
+		if parent.name == "apps":
+			candidates.append(parent / repo_name)
+
+	seen = set()
+	for path in candidates:
+		key = str(path)
+		if key in seen:
+			continue
+		seen.add(key)
+		if (path / ".git").exists():
+			return path
+	return None
+
+
+def read_working_tree_file(repo, file_path):
+	candidate = repo / file_path
+	if not candidate.is_file():
+		return None
+	return candidate.read_text(encoding="utf-8", errors="replace")
+
+
+def read_file_at_commit(repo, commit, file_path):
+	result = subprocess.run(
+		["git", "-C", str(repo), "show", f"{commit}:{file_path}"],
+		capture_output=True,
+		text=True,
+		check=False,
+	)
+	if result.returncode != 0:
+		return None
+	return result.stdout
+
+
+def local_override_sources(repo_url, commit_hash, file_path):
+	"""Return (annotated blob, working tree) from a local checkout.
+
+	Returns None when that checkout does not have the file. The historical
+	blob is fetched from GitHub when the local clone does not contain the commit.
+	"""
+	local_repo = find_local_repo(repo_url)
+	if local_repo is None:
+		return None
+	new_content = read_working_tree_file(local_repo, file_path)
+	if new_content is None:
+		return None
+	old_content = read_file_at_commit(local_repo, commit_hash, file_path)
+	if old_content is None:
+		old_content = download_file_from_commit(repo_url, commit_hash, file_path)
+	return old_content, new_content
 
 
 def compare_method_diff(old_method, new_method):
